@@ -1,0 +1,24 @@
+#!/usr/sbin/nft -f
+# Host firewall for the libvirt "sandbox" network (bridge virbr-sbx).
+# The test VM may reach the internet, but not your LAN and not the host,
+# except for DHCP and DNS served by libvirt on the bridge.
+# Load with: sudo nft -f sandbox-guard.nft (safe to run again).
+
+table inet sandbox_guard
+delete table inet sandbox_guard
+
+table inet sandbox_guard {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname "virbr-sbx" ct state established,related accept
+    iifname "virbr-sbx" udp dport { 53, 67 } accept
+    iifname "virbr-sbx" tcp dport 53 accept
+    iifname "virbr-sbx" drop
+  }
+
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+    iifname "virbr-sbx" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10 } drop
+    iifname "virbr-sbx" meta nfproto ipv6 drop
+  }
+}

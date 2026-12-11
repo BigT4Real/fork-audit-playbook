@@ -1,0 +1,24 @@
+#!/usr/sbin/nft -f
+# Firewall inside the test VM, loaded by the admin account.
+# The VM may reach the internet and its DNS server, but no private ranges.
+# Required on hosts without per-VM filtering (macOS); extra layer elsewhere.
+# Set DNS_SERVER to the address shown by `resolvectl status` in the VM
+# (UTM shared network default: 192.168.64.1).
+
+define DNS_SERVER = 192.168.64.1
+
+table inet egress_guard
+delete table inet egress_guard
+
+table inet egress_guard {
+  chain output {
+    type filter hook output priority 0; policy accept;
+    ct state established,related accept
+    oifname "lo" accept
+    ip daddr $DNS_SERVER udp dport 53 accept
+    ip daddr $DNS_SERVER tcp dport 53 accept
+    udp dport 67 accept
+    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10 } drop
+    meta nfproto ipv6 drop
+  }
+}

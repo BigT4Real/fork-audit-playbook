@@ -1,0 +1,32 @@
+# nginx API gateway for the fork sandbox.
+# The official nginx image fills in the SESSION_TOKEN and ANTHROPIC_REAL_KEY
+# placeholders from the container environment at startup. nginx variables such as
+# $http_x_api_key are left untouched because they are not set in the environment.
+
+limit_req_zone $binary_remote_addr zone=llm:1m rate=10r/m;
+
+server {
+  listen 4000;
+
+  location / {
+    # Only requests that carry the per-session token get through.
+    if ($http_x_api_key != "${SESSION_TOKEN}") { return 401; }
+
+    limit_req zone=llm burst=10;
+
+    # Replace the session token with the real key on the way out.
+    proxy_set_header x-api-key "${ANTHROPIC_REAL_KEY}";
+    proxy_set_header Authorization "";
+    proxy_set_header Host api.anthropic.com;
+
+    proxy_http_version 1.1;
+    proxy_buffering off;
+
+    # nginx does not verify upstream certificates by default.
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+    proxy_pass https://api.anthropic.com;
+  }
+}

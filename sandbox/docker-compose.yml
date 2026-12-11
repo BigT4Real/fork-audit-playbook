@@ -1,0 +1,29 @@
+# Egress proxy and API gateway for the fork sandbox.
+# Run inside the test VM with rootless Docker. See README, phases 3 and 4.
+#
+# Pin every image to a digest before first use:
+#   docker pull nginx:stable-alpine
+#   docker image inspect --format '{{index .RepoDigests 0}}' nginx:stable-alpine
+# The placeholders below fail on purpose until you replace them.
+
+services:
+  egress-proxy:
+    image: ubuntu/squid@sha256:REPLACE_WITH_DIGEST
+    volumes:
+      - ./squid.conf:/etc/squid/squid.conf:ro
+    networks: [sandbox-net, uplink]
+
+  llm-gateway:
+    image: nginx:stable-alpine@sha256:REPLACE_WITH_DIGEST
+    environment: [ANTHROPIC_REAL_KEY, SESSION_TOKEN]
+    volumes:
+      - ./gateway.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports: ["127.0.0.1:4000:4000"]
+    networks: [sandbox-net, uplink]
+
+networks:
+  sandbox-net:
+    name: sandbox-net
+    internal: true   # no route to the outside world
+  uplink:
+    name: uplink
